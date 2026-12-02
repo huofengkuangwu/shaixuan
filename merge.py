@@ -202,7 +202,7 @@ print(f"初步去重候选节点: {len(candidates)} 个，正在并发测活过�
 with ThreadPoolExecutor(max_workers=40) as pool:
     alive_uris = [res for res in pool.map(check_alive, candidates) if res]
 
-final_uris = alive_uris[:60]
+final_uris = alive_uris[:300]
 raw = "\n".join(final_uris)
 open("sub.txt", "w", encoding="utf-8").write(base64.b64encode(raw.encode()).decode())
 open("nodes_plain.txt", "w", encoding="utf-8").write(raw)
