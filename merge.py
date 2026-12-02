@@ -1,5 +1,8 @@
 import base64, json, re, urllib.parse, requests, yaml
 
+B = "https://gitlab.com"
+M = "https://gitlabip.xyz"
+
 URLS = [
     "https://gitlab.com/free9999/ipupdate/-/raw/master/backup/img/1/2/ipp/quick/1/config.yaml",
     "https://gitlab.com/free9999/ipupdate/-/raw/master/backup/img/1/2/ipp/quick/2/config.yaml",
