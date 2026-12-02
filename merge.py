@@ -179,20 +179,22 @@ def check_alive(item):
 except Exception:
 return None
 for u in URLS:
-for t in ([u.replace(B, M), u] if B in u else [u]):
-try:
-r = requests.get(t, headers={"User-Agent": "Mozilla/5.0"}, timeout=20)
-if r.status_code == 200 and not r.text.lstrip().startswith("<"):
-txt = r.text.strip()
-if u.endswith(".json"): parse_json(u, json.loads(txt))
-elif u.endswith(".yaml"): parse_yaml(yaml.safe_load(txt) or {})
-break
-except Exception: pass
+    for t in ([u.replace(B, M), u] if B in u else [u]):
+        try:
+            r = requests.get(t, headers={"User-Agent": "Mozilla/5.0"}, timeout=20)
+            if r.status_code == 200 and not r.text.lstrip().startswith("<"):
+                txt = r.text.strip()
+                if u.endswith(".json"):
+                    parse_json(u, json.loads(txt))
+                elif u.endswith(".yaml"):
+                    parse_yaml(yaml.safe_load(txt) or {})
+                break
+        except Exception:
+            pass
+
 print(f"初步去重候选节点: {len(candidates)} 个，正在并发测活过滤...")
 with ThreadPoolExecutor(max_workers=40) as pool:
-alive_uris = [res for res in pool.map(check_alive, candidates) if res]
-
-# 限制最多保留前 60 个已通过真握手测活的高质量节点
+    alive_uris = [res for res in pool.map(check_alive, candidates) if res]
 
 final_uris = alive_uris[:60]
 raw = "\n".join(final_uris)
