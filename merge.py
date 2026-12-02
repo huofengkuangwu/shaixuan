@@ -176,21 +176,27 @@ def check_alive(item):
                 sock.sendto(b"\xc0\x00\x00\x00\x01\x08\x00\x00" + b"\x00" * 1200, sa)
                 data, _ = sock.recvfrom(1500)
                 return uri if data else None
-except Exception:
-return None
+    except Exception:
+        return None
+        
+def fetch_one(t):
+    try:
+        r = requests.get(t, headers={"User-Agent": "Mozilla/5.0"}, timeout=20)
+        if r.status_code == 200 and not r.text.lstrip().startswith("<"):
+            return r.text.strip()
+    except Exception:
+        return None
+    return None
+
 for u in URLS:
     for t in ([u.replace(B, M), u] if B in u else [u]):
-        try:
-            r = requests.get(t, headers={"User-Agent": "Mozilla/5.0"}, timeout=20)
-            if r.status_code == 200 and not r.text.lstrip().startswith("<"):
-                txt = r.text.strip()
-                if u.endswith(".json"):
-                    parse_json(u, json.loads(txt))
-                elif u.endswith(".yaml"):
-                    parse_yaml(yaml.safe_load(txt) or {})
-                break
-        except Exception:
-            pass
+        txt = fetch_one(t)
+        if txt:
+            if u.endswith(".json"):
+                parse_json(u, json.loads(txt))
+            elif u.endswith(".yaml"):
+                parse_yaml(yaml.safe_load(txt) or {})
+            break
 
 print(f"初步去重候选节点: {len(candidates)} 个，正在并发测活过滤...")
 with ThreadPoolExecutor(max_workers=40) as pool:
@@ -201,3 +207,4 @@ raw = "\n".join(final_uris)
 open("sub.txt", "w", encoding="utf-8").write(base64.b64encode(raw.encode()).decode())
 open("nodes_plain.txt", "w", encoding="utf-8").write(raw)
 print(f"测活过滤完成！剔除死节点后，最终保留 {len(final_uris)} 个高可用节点。")
+
