@@ -2,7 +2,7 @@ name: Auto Merge and Deduplicate Nodes
 
 on:
   schedule:
-    - cron: '0 2 */2 * *'  # 每 2 天的 UTC 02:00（北京时间 10:00）自动更新一次
+  - cron: '13 18 * * *'  # 每天的 UTC 18:13（北京时间 02:13）自动更新一次
   workflow_dispatch:         # 保留网页端手动点击“Run workflow”立即运行的按钮
 
 permissions:
