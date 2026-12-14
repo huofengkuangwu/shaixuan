@@ -38,6 +38,8 @@ URLS = [
     "https://gitlab.com/free9999/ipupdate/-/raw/master/backup/img/1/2/ipp/xray/3/config.json",
     "https://gitlab.com/free9999/ipupdate/-/raw/master/backup/img/1/2/ipp/xray/4/config.json",
     "https://github.com/Au1rxx/free-vpn-subscriptions/raw/main/output/singbox.json",
+    "https://raw.githubusercontent.com/rtwo2/FastNodes/outputs/sub/top.txt",
+    "https://github.com/LeilaoMi/AutoMergePublicNodes-Optimized/blob/main/output/verified.json",
 
 ]
 
