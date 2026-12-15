@@ -4,6 +4,16 @@ from concurrent.futures import ThreadPoolExecutor
 B = "https://gitlab.com"
 M = "https://gitlabip.xyz"
 
+# 目标保留地区：日本(JP)、台湾(TW)、新加坡(SG)、韩国(KR)、香港(HK)、美国(US)
+TARGET_COUNTRIES = {
+    "JP": "🇯🇵日本",
+    "TW": "🇹🇼台湾",
+    "SG": "🇸🇬新加坡",
+    "KR": "🇰🇷韩国",
+    "HK": "🇭🇰香港",
+    "US": "🇺🇸美国",
+}
+
 URLS = [
     "https://gitlab.com/free9999/ipupdate/-/raw/master/backup/img/1/2/ipp/quick/1/config.yaml",
     "https://gitlab.com/free9999/ipupdate/-/raw/master/backup/img/1/2/ipp/quick/2/config.yaml",
@@ -39,8 +49,7 @@ URLS = [
     "https://gitlab.com/free9999/ipupdate/-/raw/master/backup/img/1/2/ipp/xray/4/config.json",
     "https://github.com/Au1rxx/free-vpn-subscriptions/raw/main/output/singbox.json",
     "https://raw.githubusercontent.com/rtwo2/FastNodes/outputs/sub/top.txt",
-    "https://github.com/LeilaoMi/AutoMergePublicNodes-Optimized/blob/main/output/verified.json",
-
+    "https://raw.githubusercontent.com/LeilaoMi/AutoMergePublicNodes-Optimized/main/output/verified.json",
 ]
 
 UUID_RE = re.compile(r"^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$")
@@ -153,16 +162,18 @@ def parse_json(u, d):
 
 def check_alive(item):
     proto, host, port, sni, uri, trusted = item
-    if trusted:
-        return uri
     try:
-        # 1. 过滤已失效死域名
-        infos = socket.getaddrinfo(host, port, type=socket.SOCK_STREAM if proto in ("vless", "trojan") else socket.SOCK_DGRAM)
+        sock_t = socket.SOCK_STREAM if proto in ("vless", "trojan", "naive") else socket.SOCK_DGRAM
+        infos = socket.getaddrinfo(host, port, type=sock_t)
         if not infos:
             return None
         af, socktype, _, _, sa = infos[0]
+        resolved_ip = sa[0]
+
+        if trusted:
+            return (uri, resolved_ip)
+
         if proto in ("vless", "trojan"):
-            # 2. TCP + TLS 真实握手验证
             with socket.socket(af, socket.SOCK_STREAM) as sock:
                 sock.settimeout(2.5)
                 sock.connect(sa)
@@ -170,17 +181,45 @@ def check_alive(item):
                 ctx.check_hostname = False
                 ctx.verify_mode = ssl.CERT_NONE
                 with ctx.wrap_socket(sock, server_hostname=sni or host):
-                    return uri
+                    return (uri, resolved_ip)
         else:
-            # 3. UDP QUIC 探测包验证 (Hysteria2 / TUIC)
             with socket.socket(af, socket.SOCK_DGRAM) as sock:
                 sock.settimeout(2.0)
                 sock.sendto(b"\xc0\x00\x00\x00\x01\x08\x00\x00" + b"\x00" * 1200, sa)
                 data, _ = sock.recvfrom(1500)
-                return uri if data else None
+                return (uri, resolved_ip) if data else None
     except Exception:
         return None
-        
+
+def filter_by_region(alive_items):
+    unique_ips = list({ip for _, ip in alive_items})
+    ip_country = {}
+
+    for i in range(0, len(unique_ips), 100):
+        batch = unique_ips[i:i+100]
+        try:
+            r = requests.post(
+                "http://ip-api.com/batch",
+                json=batch,
+                timeout=15
+            )
+            if r.status_code == 200:
+                for entry in r.json():
+                    if entry.get("status") == "success":
+                        ip_country[entry["query"]] = entry.get("countryCode", "")
+        except Exception as e:
+            print(f"地区批量查询异常: {e}")
+
+    filtered_uris = []
+    for uri, ip in alive_items:
+        code = ip_country.get(ip)
+        if code in TARGET_COUNTRIES:
+            tag = TARGET_COUNTRIES[code]
+            base_uri, sep, remark = uri.partition("#")
+            new_remark = urllib.parse.quote(f"{tag}_") + remark if sep else urllib.parse.quote(tag)
+            filtered_uris.append(f"{base_uri}#{new_remark}")
+    return filtered_uris
+
 def fetch_one(t):
     try:
         r = requests.get(t, headers={"User-Agent": "Mozilla/5.0"}, timeout=20)
@@ -202,11 +241,12 @@ for u in URLS:
 
 print(f"初步去重候选节点: {len(candidates)} 个，正在并发测活过滤...")
 with ThreadPoolExecutor(max_workers=40) as pool:
-    alive_uris = [res for res in pool.map(check_alive, candidates) if res]
+    alive_items = [res for res in pool.map(check_alive, candidates) if res]
 
-final_uris = alive_uris[:300]
+print(f"测活通过 {len(alive_items)} 个，正在筛选日/台/新/韩/港/美节点...")
+final_uris = filter_by_region(alive_items)[:300]
+
 raw = "\n".join(final_uris)
 open("sub.txt", "w", encoding="utf-8").write(base64.b64encode(raw.encode()).decode())
 open("nodes_plain.txt", "w", encoding="utf-8").write(raw)
-print(f"测活过滤完成！剔除死节点后，最终保留 {len(final_uris)} 个高可用节点。")
-
+print(f"筛选完成！最终保留 {len(final_uris)} 个 日/台/新/韩/港/美 高可用节点。")
